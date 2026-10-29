@@ -1,0 +1,3 @@
+cn.start.pp.framework.mq.redis.config.DemoRedisMQProducerAutoConfiguration
+cn.start.pp.framework.mq.redis.config.DemoRedisMQConsumerAutoConfiguration
+cn.start.pp.framework.mq.rabbitmq.config.DemoRabbitMQAutoConfiguration

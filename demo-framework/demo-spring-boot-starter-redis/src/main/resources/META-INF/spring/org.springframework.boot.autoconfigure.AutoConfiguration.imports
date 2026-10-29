@@ -1,0 +1,2 @@
+cn.start.pp.framework.redis.config.DemoRedisAutoConfiguration
+cn.start.pp.framework.redis.config.DemoCacheAutoConfiguration

@@ -1,0 +1,3 @@
+cn.start.pp.framework.security.config.DemoSecurityAutoConfiguration
+cn.start.pp.framework.security.config.DemoWebSecurityConfigurerAdapter
+cn.start.pp.framework.operatelog.config.DemoOperateLogConfiguration

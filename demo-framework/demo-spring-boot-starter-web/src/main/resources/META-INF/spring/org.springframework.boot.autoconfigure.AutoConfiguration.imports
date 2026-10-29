@@ -1,0 +1,7 @@
+cn.start.pp.framework.apilog.config.DemoApiLogAutoConfiguration
+cn.start.pp.framework.jackson.config.DemoJacksonAutoConfiguration
+cn.start.pp.framework.swagger.config.DemoSwaggerAutoConfiguration
+cn.start.pp.framework.web.config.DemoWebAutoConfiguration
+cn.start.pp.framework.xss.config.DemoXssAutoConfiguration
+cn.start.pp.framework.banner.config.DemoBannerAutoConfiguration
+cn.start.pp.framework.encrypt.config.DemoApiEncryptAutoConfiguration

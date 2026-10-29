@@ -1,0 +1,4 @@
+cn.start.pp.framework.idempotent.config.DemoIdempotentConfiguration
+cn.start.pp.framework.lock4j.config.DemoLock4jConfiguration
+cn.start.pp.framework.ratelimiter.config.DemoRateLimiterConfiguration
+cn.start.pp.framework.signature.config.DemoApiSignatureAutoConfiguration

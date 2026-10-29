@@ -1,0 +1,3 @@
+cn.start.pp.framework.datasource.config.DemoDataSourceAutoConfiguration
+cn.start.pp.framework.mybatis.config.DemoMybatisAutoConfiguration
+cn.start.pp.framework.translate.config.DemoTranslateAutoConfiguration
