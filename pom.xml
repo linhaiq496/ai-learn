@@ -23,8 +23,8 @@
         <module>demo-module-mall</module>
         <module>demo-module-crm</module>
         <module>demo-module-erp</module>
-        <!-- IoT 暂待补齐 TDengine 后启用。 -->
-<!--        <module>demo-module-iot</module>-->
+        <!-- IoT 物联网模块，使用本地 TDengine 保存设备时序数据。 -->
+        <module>demo-module-iot</module>
         <module>demo-module-mes</module>
         <module>demo-module-wms</module>
         <module>demo-module-hrm</module>
