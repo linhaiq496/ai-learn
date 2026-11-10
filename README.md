@@ -471,4 +471,4 @@
 
 ## SIT 自动部署
 
-GitLab `sit` 分支推送后由 Jenkins 自动构建发布。配置和操作步骤见 [SIT 部署说明](deploy/sit/README.md)。
+三个项目通过各自的 Jenkins 任务监听 GitLab `sit` 分支并自动发布。H5/后台为 Nginx 静态站点，后端使用 Docker，独立部署 MySQL、Redis。日常发布、回退、数据库连接和排障见 [三项目 SIT 运维手册](deploy/sit/README.md)，重建环境见 [基础服务初始化](deploy/sit/INFRASTRUCTURE.md)。

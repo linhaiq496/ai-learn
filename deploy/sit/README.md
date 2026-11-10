@@ -1,154 +1,246 @@
-# 单机 SIT 自动发布
+# 三项目 SIT 自动部署与运维手册
 
-本地检查结果及尚需服务器验证的内容见 [验证记录](VERIFICATION.md)。
+更新时间：2026-11-10。用户已确认三个项目的自动化搭建完成。本手册按当前仓库配置及本次服务器操作整理，供日常发布、排障和交接使用。服务器 IP、GitLab 地址及 Jenkins 实际任务名以现场配置为准，不在文档中保存密码或私钥。
 
-三个 GitLab 仓库各建一个普通 Jenkins Pipeline，SCM 分支固定 `*/sit`、脚本路径 `Jenkinsfile`。推送 sit 自动构建并发布，不设人工审批。H5 与 Ant Design Vue 后台用宿主机 Nginx；Java 后端用 Docker Compose。
+新服务器搭建、完整 MySQL/Redis 配置和首次 SQL 导入见 [基础服务初始化](INFRASTRUCTURE.md)。历史本地检查见 [验证记录](VERIFICATION.md)，其中旧端口、Docker 构建与 TDengine 记录不代表当前方案。
 
-## 目录和访问地址
+查找文件位置及修改生效方式见 [三项目配置文件路径索引](CONFIGURATION.md)，包含所有项目的本地源配置、远程站点、后端参数、数据库/Redis、Jenkins 凭据及版本文件位置。
+
+## 1. 最终方案
+
+三个独立 GitLab 仓库各对应一个 Jenkins Pipeline，监听 `sit` 分支，推送哪个项目就构建并发布哪个项目，无人工发布审批。
+
+| 项目 | 本地仓库 | 构建产物 | 服务器运行方式 | 访问入口 |
+| --- | --- | --- | --- | --- |
+| 商城 H5 | `D:\Project\yudao-template-project-min-font` | `dist/h5` | 宿主机 Nginx 静态站点 | `http://服务器IP:18087` |
+| 管理后台 | `D:\Project\my-awesome-font-project`，应用 `apps/web-antd` | `apps/web-antd/dist` | 宿主机 Nginx 静态站点 | `http://服务器IP:18086` |
+| Java 后端 | `D:\Project\yudao-template-project` | `demo-server/target/demo-server.jar` | Docker Compose 挂载 Jar | 宿主机 `127.0.0.1:48080` |
+
+前端不运行 Node.js 服务。三个项目直接在 Jenkins Linux 节点上构建，后端上传 Jar 后重建 Java 运行容器，不构建或上传业务 Docker 镜像。三个仓库无需合并，也无需在部署目录保存完整源码。
+
+商城独立使用 MySQL、Redis 容器，不复用毕昇实例。IoT 已从后端构建与加载依赖中停用，不需要 TDengine；已导入的 IoT 表可保留。其他已启用业务模块没有在本次调整中全部裁剪。
+
+```text
+GitLab sit 推送 → 对应 Jenkins 任务 → 构建 → SSH 上传 → 发布检查
+浏览器 → Nginx :18087 / :18086 → 后端 :48080
+后端 → yudao-sit-shared Docker 网络 → MySQL、Redis
+```
+
+当前 H5/后台端口分别是 18087/18086，早期方案的 18080/18081 已过时，后端 origin、Jenkins PUBLIC_H5_ORIGIN、文件存储域名应同步使用当前端口。
+
+## 2. 服务器目录与服务
 
 ```text
 /srv/yudao-sit/
-  h5/                  # current -> releases/版本号
-  admin/               # current -> releases/版本号
-  backend/             # config/runtime.env、releases/版本号、current
-  infrastructure/      # MySQL、Redis 等基础服务配置
-  shared/              # 日志、持久化数据
+├── h5/                          # current -> releases/版本号；incoming、releases
+├── admin/                       # 同 h5
+├── backend/
+│   ├── config/runtime.env       # 服务器维护的运行参数
+│   ├── releases/版本号/         # app.jar、compose.yaml、检查和部署脚本
+│   ├── current -> releases/版本号
+│   ├── previous                # 旧版本路径记录
+│   └── history.log
+├── infrastructure/
+│   ├── data-compose.yaml       # 独立 MySQL、Redis
+│   ├── .env                    # MySQL root 密码
+│   └── redis.conf              # Redis 配置及密码
+├── db-init/                    # 一次性 SQL 导入文件
+└── shared/
+    ├── mysql-data/
+    ├── redis-data/
+    ├── backend-logs/
+    └── uploads/
 ```
 
-- H5：`http://服务器IP:18080`；后台：`http://服务器IP:18081`。
-- 后端只绑定 `127.0.0.1:48080`，由两个 Nginx 站点分别代理 `/app-api/` 和 `/admin-api/`，保留路径前缀；两站点均代理 `/infra/ws`。
-- 这些文件只完成部署配置，不代表已经连接或修改远程服务器。实际 IP、SSH 和 GitLab 地址需填入现有环境。
+Jenkins 工作区独立于上述目录，保存检出的代码、构建缓存和临时产物。
 
-## 1. 一次性准备服务器
+| 服务 | 容器名/进程 | Docker 网络别名 | 宿主机端口 |
+| --- | --- | --- | --- |
+| H5 | Nginx | — | 18087 |
+| 后台 | Nginx | — | 18086 |
+| 后端 | yudao-sit-backend-backend-1 | — | 127.0.0.1:48080 |
+| MySQL 8.0 | yudao-sit-mysql | sit-private-mysql | 启用本地管理映射后为 127.0.0.1:13306 |
+| Redis 7.0.4 | yudao-sit-redis | sit-private-redis | 不发布宿主机端口 |
+| 现有 Jenkins | jenkins_server | — | Web 18084，Agent 18085 |
 
-以下命令在目标 Linux 主机执行，先将后端仓库克隆到管理员工作目录。Ubuntu/Debian 示例：
+后端与数据库均加入外部网络 `yudao-sit-shared`。同一行的容器名和别名指向同一容器，后端统一使用 sit-private-*，本地电脑不能直接解析这些名称。
+
+Nginx 配置来自各前端仓库的 deploy/sit/nginx.conf：H5 代理 `/app-api/`，后台代理 `/admin-api/`，两者代理 `/infra/ws`，均指向 127.0.0.1:48080。后台使用 history 路由，Nginx 的 SPA 回退支持子页面直达和刷新。HTML 不缓存，版本资源保存在 `/releases/版本号/`。
+
+### 远程 Nginx 配置文件位置
+
+| 站点 | 本地配置源文件 | 远程服务器生效文件 | 页面目录 |
+| --- | --- | --- | --- |
+| H5，18087 | `D:\Project\yudao-template-project-min-font\deploy\sit\nginx.conf` | `/etc/nginx/conf.d/yudao-sit-h5.conf` | `/srv/yudao-sit/h5/current` |
+| 后台，18086 | `D:\Project\my-awesome-font-project\deploy\sit\nginx.conf` | `/etc/nginx/conf.d/yudao-sit-admin.conf` | `/srv/yudao-sit/admin/current` |
+
+在远程服务器查看或修改 H5 配置：
 
 ```bash
-sudo apt-get update
-sudo apt-get install -y nginx openssh-server curl git openjdk-21-jre-headless
-docker compose version
-sudo systemctl enable --now nginx ssh
-# 使用已经存在的 SSH 部署账号，例如 malonghua；脚本不会创建/重置账号。
-sudo bash deploy/sit/init-server.sh malonghua
+sudo cat /etc/nginx/conf.d/yudao-sit-h5.conf
+sudo nano /etc/nginx/conf.d/yudao-sit-h5.conf
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-脚本先检查 18080、18081、48080 端口，再创建目录和 `yudao-sit-shared` Docker 网络，把现有 `bisheng-mysql`、`bisheng-redis` 连接进该网络，分别添加 `yudao-sit-mysql`、`yudao-sit-redis` 别名，不重启它们。原有网络保留。以后重建这两个容器会丢失临时网络连接，须把附加 external 网络及别名合并进它们现有 Compose 定义；不要直接覆盖毕昇 Compose。
+后台操作时替换为 yudao-sit-admin.conf。当前 Jenkins 日常发布更新页面产物，不自动覆盖 /etc/nginx/conf.d/ 中的配置；修改仓库 nginx.conf 后须手动同步到对应远程文件，再检查并重新加载。不要覆盖全局 nginx.conf 或其他已有站点。
 
-部署账号需要 Docker 权限。管理员按现有权限策略加入 docker 组，并重新登录：
+## 3. Jenkins、GitLab 配置
 
-```bash
-sudo usermod -aG docker malonghua
+三个普通 Pipeline 可命名为 yudao-sit-h5、yudao-sit-admin、yudao-sit-backend，实际任务名以 Jenkins 为准：
+
+- Definition：Pipeline script from SCM；SCM：Git，各自使用自己的仓库与检出凭据。
+- Branch Specifier：`*/sit`；Script Path：`Jenkinsfile`。
+- GitLab Push 触发仅包含 sit；Webhook URL、Secret Token 使用任务界面提供的值，通常 URL 为 `http://服务器IP:18084/project/实际任务名`。
+- 三个任务共用节点标签 sit-builder 和资源锁 yudao-sit-heavy-work；建议执行器为 1，避免重型构建同时占用内存。
+
+| 配置 | 当前要求 |
+| --- | --- |
+| NodeJS 工具 node24 | Node.js 24.16.0，两个前端使用 |
+| H5 pnpm | 12.16.1，由仓库 packageManager/Corepack 固定 |
+| 后台 pnpm | 11.16.0，由仓库 packageManager/Corepack 固定 |
+| JDK 工具 jdk25 | JDK 25，后端构建使用 |
+| Maven 工具 mvn | 建议 3.9.11 |
+| 凭据 192.168.0.188-ssh-login | SSH Username with private key，部署账号 malonghua |
+| 凭据 192.168.0.188-hosts | Secret file，核验过的 known_hosts |
+| DEPLOY_HOST | 实际服务器 IP/主机名，不带协议、端口 |
+| SSH_PORT | 实际 SSH 端口，默认 22 |
+| PUBLIC_H5_ORIGIN | 两个前端均填 `http://实际IP:18087`，用于 H5 和后台商城预览 |
+| RUN_TESTS | 后端默认 false，开启后运行完整 verify |
+
+所需插件：Pipeline、Git、GitLab、Credentials Binding、Lockable Resources、Timestamper、NodeJS；使用 SSH 执行节点时还需 SSH Build Agents。当前三个流水线不依赖 Docker Pipeline。节点需 Git、Bash、SSH、tar、gzip、sha256sum、flock 和依赖下载网络，部署账号在目标主机需要 Docker 权限。
+
+前端通过 Corepack 和 `.ci-home/bin` 提供 pnpm，使用 frozen lockfile 安装，不要强行统一两个仓库的 pnpm 版本。后台必须执行 `pnpm --filter @vben/web-antd run build:sit`，使 Vben 插件正确读取 SIT 模式；当前构建不额外执行类型检查或 lint。
+
+后端默认 `mvn -B -ntp -pl demo-server -am clean package -DskipTests`，仍编译测试源码；RUN_TESTS=true 时执行 clean verify。历史检查有 42 个 infra 代码生成快照失败，见验证记录；跳过执行测试不代表全部测试通过。
+
+前端 Node 堆上限 2304MiB，后端 Maven JVM 堆上限 2048MiB、可见处理器数 2。当前直接在节点构建，这些参数不是每次构建 3GiB/2 核的系统硬限制；需要硬限制时配置 Agent 的 systemd/cgroup 或容器。运行后端容器仍限制 2304MiB、2 CPU、Java 堆最大 1280MiB。
+
+## 4. 后端运行参数
+
+服务器文件 `/srv/yudao-sit/backend/config/runtime.env`，以 [runtime.env.example](runtime.env.example) 为模板：
+
+```dotenv
+DB_URL=jdbc:mysql://sit-private-mysql:3306/yudao_sit?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&nullCatalogMeansCurrent=true
+DB_USERNAME=yudao_sit
+DB_PASSWORD=填写SQL初始化时的应用账号密码
+REDIS_HOST=sit-private-redis
+REDIS_PORT=6379
+REDIS_DATABASE=0
+REDIS_PASSWORD=填写redis.conf中设置的密码
+ADMIN_ORIGIN=http://实际服务器IP:18086
+H5_ORIGIN=http://实际服务器IP:18087
+TENCENT_LBS_KEY=
 ```
 
-Docker 组具有主机管理权限；该权限仅用于目标主机上的部署账号。后端 Jenkins 构建节点不需要 Docker 权限。
-
-### 数据库与缓存
+替换中文占位值和 IP。DB_PASSWORD 不是 MySQL root 密码；Redis 使用独立实例的 0 号库。密码不提交 Git。此文件按 Docker env_file 读取，不要当 Shell 脚本 source。
 
 ```bash
-# 先生成应用数据库密码，安全保存；初始化脚本会分别提示输入旧 MySQL root 密码和新密码。
-openssl rand -hex 24
-bash deploy/sit/init-database.sh
-```
-
-脚本只允许新建不存在的 `yudao_sit` 库，顺序导入基础 SQL、已启用业务模块 SQL 和 Quartz SQL，创建 `yudao_sit` 专用账号。发现已有库立即停止；不会清空或覆盖现有数据。中途失败会留下部分数据，需检查原因后由管理员决定恢复方式，不能直接反复导入。
-
-首次默认文件存储切换到数据库示例，域名改为输入的后台访问地址，避免激活项目自带的外部存储演示配置。SIT 初期适合小文件；后台“基础设施 → 文件配置”可再调整。上传上限为单文件 16MB、请求 32MB。
-
-检查 Redis 的实际数据库数量和使用情况（有密码则用 REDISCLI_AUTH），并向现有服务维护者确认一个未使用的逻辑库。仅 `DBSIZE=0` 不代表该库没有被其他应用预留。将确认后的索引写入 `REDIS_DATABASE`。Spring Cache 增加 `yudao-sit:` 前缀；其他业务 Redis 操作依靠专用逻辑库隔离，不承诺所有键均加前缀。不要执行 `FLUSHALL` 或对共享库执行 `FLUSHDB`。
-
-### 商城部署不需要 TDengine
-
-后端已停用 IoT 模块，保留模块源码；SIT 不再配置 TDengine 数据源，也不需要安装 TDengine。已有 IoT 表可以保留，不必重新导入 SQL。MySQL、Redis 仍需正常运行。
-
-当前 runtime.env.example 对应独立 MySQL、Redis 部署：网络别名分别为 `sit-private-mysql`、`sit-private-redis`，Redis 使用 0 号库且未设置密码。如果仍采用上面的复用方案，须把地址改为 `yudao-sit-mysql`、`yudao-sit-redis`，并填写实际 Redis 库编号及密码。
-
-服务器已有 runtime.env 时，删除其中三个 `TDENGINE_*` 配置项，尤其不要留下 `REPLACE_ME`，否则部署脚本会拒绝发布。服务器如另有 backend/config/application-sit.yaml，也需移除其中的 TDengine 数据源配置。
-
-### 后端配置
-
-```bash
-cp deploy/sit/runtime.env.example /srv/yudao-sit/backend/config/runtime.env
+sudo chown malonghua:malonghua /srv/yudao-sit/backend/config/runtime.env
 chmod 600 /srv/yudao-sit/backend/config/runtime.env
 ```
 
-编辑该文件，填数据库密码、Redis 索引/密码、`ADMIN_ORIGIN=http://实际IP:18081`、`H5_ORIGIN=http://实际IP:18080`；不得保留 `REPLACE_ME`。Compose 以 `env_file` 方式读取，不是可执行 shell 文件。需要额外业务参数时在 config 目录添加 `application-sit.yaml` 覆盖配置并独立备份。
+腾讯地图密钥可留空，定位等地图功能需要有效密钥。真实微信登录需另配 WX_MP_APP_ID、WX_MP_SECRET、WX_MINIAPP_APP_ID、WX_MINIAPP_SECRET；支付和回调另需真实渠道及域名配置。
 
-现有 local/dev 配置不用于服务器。SIT 默认不开 Quartz 调度、API 加密、Swagger 或 Spring Boot Admin 注册；Actuator 仅开放 health/info，Nginx 不公开转发它们。保留 Flowable 原有首次建表行为；后续涉及表结构升级应先备份，应用回退不等于数据库回退。
+删除旧文件中的三个 TDENGINE_* 项，尤其不要留下 REPLACE_ME；如有 config/application-sit.yaml，也检查是否残留 TDengine 数据源。配置不随发布覆盖；修改 env_file 后重新部署或重建后端容器，单纯 docker restart 不会读取修改后的 env_file。
 
-### Nginx
+SIT 默认关闭 Quartz、API 加密、Swagger 和 Spring Boot Admin 注册，使用 sit profile；保留 Flowable 首次建表行为。Actuator 通过宿主机本地访问。
 
-商城交易配置接口会读取腾讯地图密钥。SIT 将其映射到可选环境变量 `TENCENT_LBS_KEY`，默认空字符串，允许不使用地图时启动；定位等地图功能需在 runtime.env 中填写有效密钥。
+## 5. 日常发布、检查与回退
 
-从两个前端仓库分别复制 `deploy/sit/nginx.conf` 为两个新增站点文件：
+1. 修改对应仓库，完成必要检查，提交并推送到 sit。
+2. 查看对应 Jenkins 任务，等待共用锁是正常排队，也可以手动触发。
+3. 多项目有接口依赖时先部署兼容的后端，再部署前端。
+4. 成功后检查首页、后台登录、验证码、商品、订单、上传、WebSocket 和子页面刷新。
 
-```bash
-sudo cp /path/to/h5/deploy/sit/nginx.conf /etc/nginx/conf.d/yudao-sit-h5.conf
-sudo cp /path/to/admin/deploy/sit/nginx.conf /etc/nginx/conf.d/yudao-sit-admin.conf
-sudo nginx -t
-sudo systemctl reload nginx
-```
+流水线生成唯一 build-... 版本，成功后归档 .sit-transfer/release.txt，记录版本与提交。Jenkins 保留最近 15 次记录和 5 份归档元数据。
 
-不要替换全局 nginx.conf 或已有站点。首次尚无 current 时返回 404 正常；首次发布后生效。按服务器防火墙/安全组规则允许测试人员访问 18080、18081，保留现有 8080/8081 和 Jenkins 18084。
-
-## 2. Jenkins 构建节点
-
-现有 Jenkins 容器只调度任务；后端使用标签为 `sit-builder` 的 Linux 执行节点，执行器数量 **1**，工作目录例如 `/home/malonghua/jenkins-agent`。在 Jenkins“系统管理 → 工具”中配置 JDK，名称必须为 `jdk25`，版本为 **JDK 25**；配置 Maven，名称必须为 `mvn`（沿用现有工具名称），版本建议为 **3.9.11**。流水线通过 `tools` 自动设置构建进程的 JAVA_HOME 和 PATH。Maven 可勾选自动安装；JDK 如无合适的自动安装器，请先安装到实际执行节点，再填写该节点可见的 JDK 根目录。节点路径不同时，在节点“工具位置”中覆盖。构建发生在容器内时，不能填写仅宿主机可见的安装路径。启动 Jenkins/Agent 的 Java 可以继续使用其支持的 Java 21，与项目构建 JDK 分开配置。还需 Git、Bash、tar、gzip、sha256sum、flock 和 SSH。无需给后端执行节点安装 Docker、挂载 docker.sock 或赋予 Docker 权限，也无需重建现有 Jenkins 控制器容器。
-
-安装/确认后端任务插件：Pipeline、Git、GitLab、Credentials Binding、SSH Build Agents、Lockable Resources、Timestamper。后端已移除 Docker Pipeline 调用；如果两个前端任务仍使用 Docker 构建，其节点和 Docker Pipeline 插件需求保持不变。共用节点若已具备 Docker 权限，改用 Jar 发布不会自动撤销现有权限。
-
-三个任务仍共用 `yudao-sit-heavy-work` 锁，覆盖构建、传输和发布。后端 Maven 直接在节点上运行，设置最大堆 2048MiB 和 JVM 可见处理器数 2；这些 JVM 参数不等同于原构建容器的 3GiB/2 核硬限制。需要硬限制时，通过专用 Agent 的 systemd/cgroup 设置 MemoryMax=3G、MemorySwapMax=0、CPUQuota=200%。构建期间仍需观察整机资源。
-
-Java 运行时镜像仅由部署宿主机使用，首次发布前可在目标主机预拉取：
+服务器检查命令：
 
 ```bash
-docker pull eclipse-temurin:25-jre
+readlink /srv/yudao-sit/h5/current
+readlink /srv/yudao-sit/admin/current
+readlink /srv/yudao-sit/backend/current
+curl -I http://127.0.0.1:18087/
+curl -I http://127.0.0.1:18086/
+curl --fail http://127.0.0.1:48080/actuator/health
+docker ps -a --filter name=yudao-sit
+docker logs --tail=200 yudao-sit-backend-backend-1
 ```
 
-未预拉取时，部署脚本会在替换旧容器之前下载；失败则停止发布。已有镜像时不自动更新基础镜像。后续更新 Java 运行时可由管理员在宿主机主动拉取，并验证后发布。
+后端健康接口应返回 HTTP 200、包含 status UP。发布成功不替代业务验收。
 
-后端默认执行 `mvn -pl demo-server -am clean package -DskipTests`，编译代码和测试源码，跳过执行测试；勾选 Jenkins `RUN_TESTS` 则执行 `clean verify`，失败停止发布。Maven 缓存位于工作区 `.ci-home/m2/repository`。当前完整测试在 infra 代码生成快照发现 42 个既有失败，预期路径 `cn.start.pp` 与实际 `cn/start/pp` 不一致，此次不修改这些业务快照。
-
-后端流程为 **Maven 打包 → SSH 上传 Jar、校验文件与部署配置 → 宿主机 Compose 强制重建容器 → 健康检查**。每个版本独立保存 app.jar、healthcheck.sh 和 compose.yaml，固定使用 `eclipse-temurin:25-jre` 只读挂载 Jar；不再构建、导出或上传业务镜像。后端 Compose 的资源限制保持不变。两个前端的构建方式不受本次修改影响。
-
-### 凭据
-
-- GitLab 仓库只读凭据：用于三个仓库检出，配置在各任务 SCM 中。
-- `192.168.0.188-ssh-login`：SSH Username with private key，部署账号和私钥，与前端任务共用。
-- `192.168.0.188-hosts`：Secret file，包含核验过主机指纹的 known_hosts，与前端任务共用。非 22 端口使用 `[主机]:端口` 格式。不要关闭主机校验。
-
-即便 Agent 与目标主机相同，发布仍通过目标主机 SSH，执行路径与以后迁移到独立构建机一致。
-
-## 3. 三个 GitLab 自动发布任务
-
-创建 `yudao-sit-backend`、`yudao-sit-h5`、`yudao-sit-admin` 三个普通 Pipeline，各自选择 Pipeline script from SCM，仓库使用各自真实 GitLab URL，分支 `*/sit`，Script Path=`Jenkinsfile`。
-
-先把本次配置提交并推送到各仓库 sit（脚本不会代你推送）。首次手动运行以注册参数；填写 `DEPLOY_HOST`、`SSH_PORT`，两个前端均需 `PUBLIC_H5_ORIGIN`，后台用它生成商城装修预览地址。首次未填写时会失败，填好后重新构建。地址参数默认值沿用上一次设置。
-
-各任务开启 GitLab push 触发，只包含 sit，关闭 Merge Request/tag 触发。生成每任务的 Secret Token。GitLab Webhook URL 使用 Jenkins GitLab 插件在任务界面显示的地址，通常为 `http://服务器IP:18084/project/任务名`，勾选 Push events、分支 sit、填写对应 Secret Token。确保 GitLab 能访问该地址；私网地址可能需要 GitLab 管理员允许本地网络 Webhook。
-
-先成功发布 backend，再发布 h5/admin。后续推送哪个仓库只更新哪个项目。每次记录提交号和版本号，失败时 Jenkins 标红。
-
-## 4. 回退、保留与验收
-
-前端：每个版本独立目录，首页原子切换；发布后检查真实首页、缓存头、入口 JS、History 回退与缺失资源 404。验证失败恢复原入口。已打开页面保留旧版资源，刷新后获取新版。手动回退：
+前端原子切换 current，HTTP 检查失败自动恢复；后端健康失败尝试恢复上一版，首次失败停止异常后端，单实例替换有短暂中断。手动回退时将“脚本所在版本”和“目标旧版本”替换为真实目录名：
 
 ```bash
-bash /srv/yudao-sit/h5/incoming/某次版本/deploy/sit/publish.sh rollback /srv/yudao-sit/h5 目标旧版本 '' http://127.0.0.1:18080
-# 后台替换成 admin 和 18081。
+bash /srv/yudao-sit/h5/incoming/脚本所在版本/deploy/sit/publish.sh \
+  rollback /srv/yudao-sit/h5 目标旧版本 '' http://127.0.0.1:18087
+bash /srv/yudao-sit/admin/incoming/脚本所在版本/deploy/sit/publish.sh \
+  rollback /srv/yudao-sit/admin 目标旧版本 '' http://127.0.0.1:18086
+bash /srv/yudao-sit/backend/current/deploy.sh \
+  rollback /srv/yudao-sit/backend 目标旧版本
 ```
 
-后端：校验 Jar、Compose 和健康检查脚本的 SHA256，按版本绝对路径挂载 Jar，以 `up -d --force-recreate` 重建容器；检查健康状态、运行镜像和 Jar 挂载路径后才记录 current。失败恢复上一版 Compose 和 Jar，也兼容回退到原有 image-id 镜像版本（旧镜像必须仍存在）。单实例替换有短暂中断。手动回退请使用已更新的部署脚本：
+回退不恢复数据库结构、Redis 数据或服务器配置。历史前端资源支持旧页面继续加载，不要立即删除。后端 Jar 按版本保留，清理前确认不是 current/previous 引用的版本。升级数据库前备份；MySQL 用一致性逻辑备份或停机备份，不能把运行中 mysql-data 的普通复制当作完整备份。定期备份上传目录和配置，密码文件单独保管，不执行全局 Docker prune 或删除 shared 数据。
+
+## 6. 数据库检查与本地连接
+
+服务器检查容器及内部响应：
 
 ```bash
-bash /srv/yudao-sit/backend/current/deploy.sh rollback /srv/yudao-sit/backend 目标旧版本
+docker compose -f /srv/yudao-sit/infrastructure/data-compose.yaml ps -a
+docker exec -it yudao-sit-mysql mysql -uyudao_sit -p yudao_sit
+# 进入 MySQL 后执行 SHOW TABLES LIKE 'product_%';，完成后 exit;
+docker exec -it yudao-sit-redis redis-cli --askpass PING
 ```
 
-业务配置在独立 config 目录，不随版本覆盖；修改前自行备份。回退不会恢复被修改的配置和数据库。
+Redis 输入密码后应返回 PONG。容器 Up 仅表示进程运行。与后端同网络测试别名：
 
-Jenkins 保留最近 15 次记录、5 次发布元数据；成功发布后清除 Jenkins 工作区中的临时 Jar 副本和传输压缩包，远端版本 Jar 保留用于回退。前端历史资源默认不自动删除，因为旧页面可能仍在使用。后端历史 Jar 按版本保留，定期检查 releases 目录占用；只清理确认不再使用、且不被 current/previous 引用的版本。迁移前的旧镜像如仍需回退应继续保留，禁止全局 prune。
+```bash
+docker run --rm -it --network yudao-sit-shared mysql:8.0 \
+  mysql -h sit-private-mysql -P 3306 -uyudao_sit -p yudao_sit
+docker run --rm -it --network yudao-sit-shared redis:7.0.4 \
+  redis-cli -h sit-private-redis -p 6379 --askpass PING
+```
 
-验收：分别推送 sit，验证自动触发且三个构建不重叠；检查 H5 直达/刷新、后台登录/菜单、验证码、接口、上传、WebSocket；打开旧页面后发新版验证旧资源仍可用，再刷新验证新入口；演练前后端回退。微信授权和支付回调等功能待域名及平台参数可用后单独验收。
+本地电脑使用 SSH 隧道。前提是 MySQL 配置了 127.0.0.1:13306:3306 映射：
 
-## 本地部署脚本验证
+```bash
+docker port yudao-sit-mysql 3306
+# 应输出 127.0.0.1:13306；没有映射时按基础服务文档添加。
+```
 
-在三个仓库保持当前同级目录、两个前端均以 `RELEASE_ID=build-local-check` 完成 SIT 构建后，于后端根目录运行 `node deploy/sit/verify-local.cjs`。需要本机 Docker，以及 `nginx:1.28.0-alpine` 和 Maven 构建镜像。验证器创建独立容器和临时卷，运行真实 Nginx，检查两个实际构建产物的发布、旧资源访问、缓存、路由、失败恢复和手动回退，再用 Docker 命令替身检查后端 Jar 传输、运行镜像不可用、首次发布失败、启动及健康检查失败、坏包拒绝、新旧版本回退；使用 SSH 替身执行实际前端传输脚本，检查归档、远端命令引用、校验和及发布。结束后删除测试容器/卷，报告保存于 `.verification/时间戳`。不连接实际服务器，不代表已通过真实 Jenkins 或业务联调。
+方式一：数据库工具启用 SSH 隧道，SSH 主机填实际服务器 IP、端口填实际 SSH 端口、用户 malonghua；数据库目标填 127.0.0.1:13306，数据库和用户均为 yudao_sit，密码为应用账号密码。
+
+方式二：本地 PowerShell 建立隧道，保持窗口打开：
+
+```powershell
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:23306:127.0.0.1:13306 malonghua@服务器IP
+```
+
+非默认 SSH 端口增加 -p 实际端口。数据库工具关闭内置 SSH 隧道，连接 127.0.0.1:23306。两种方式任选其一，不需对外开放 13306，也不能在本地直接使用 sit-private-mysql。
+
+## 7. 常见故障
+
+| 现象 | 检查与处理 |
+| --- | --- |
+| YAML invalid trailing UTF-8 octet | 保存为 UTF-8；确认原文件为 GBK/GB18030 后备份、iconv 转换，Compose config --quiet 验证后替换，不能盲目重复转换。 |
+| Initialize config/runtime.env first | 文件须存在、非空、部署账号可读。 |
+| Complete runtime.env first | 填完 REPLACE_ME，删除旧 TDENGINE_* 占位配置。 |
+| SQL 初始化要求重新生成密码 | 新应用密码至少 32 位十六进制；运行 openssl rand -hex 24，粘贴输出值而不是命令。 |
+| yudao_sit 已存在，拒绝初始化 | 检查实际导入结果；不能删库重导，后续使用增量 SQL。 |
+| Redis Restarting / Permission denied | redis.conf 必须为文件且容器 Redis 用户可读；按基础服务文档设组与 640 权限后重启。 |
+| no public port 3306 published | 添加 loopback 端口映射并重建 mysql；Docker 网络内连接 3306 不依赖此映射。 |
+| 本地 MySQL Communications link failure / timeout | 依次查 SSH、服务器 13306 映射和数据库目标地址。 |
+| tradeConfigController 注入失败 | 本次发现 SIT 漏掉 demo.tencent-lbs-key，已加入可选 TENCENT_LBS_KEY；发布修复后的版本，其他同类问题仍需看异常链。 |
+| 健康检查 Connection refused | 应用尚未监听 48080，查看启动异常；短暂拒绝连接不能单独认定为根因。 |
+| 退出码 143、OOMKilled=false | 与部署脚本停止容器一致，不是最初失败原因的充分证据。 |
+| Jenkins 只有 exit code 1 | 看上传/部署脚本新增的阶段和行号，再查下列日志；避免开启会打印凭据的全量 shell trace。 |
+
+```bash
+docker logs --tail=400 yudao-sit-backend-backend-1
+docker inspect yudao-sit-backend-backend-1 \
+  --format '状态={{.State.Status}} 退出码={{.State.ExitCode}} OOM={{.State.OOMKilled}} 错误={{.State.Error}}'
+docker inspect yudao-sit-backend-backend-1 --format '{{json .State.Health}}'
+```
+
+容器已停止也能看日志。分享日志前遮掉密码、令牌等凭据。
