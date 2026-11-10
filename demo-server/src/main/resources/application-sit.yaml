@@ -107,6 +107,8 @@ logging:
     root: INFO
 demo:
   demo: false
+  # Trade config controllers require this property even when maps are unused.
+  tencent-lbs-key: ${TENCENT_LBS_KEY:}
   web:
     admin-ui:
       url: ${ADMIN_ORIGIN}

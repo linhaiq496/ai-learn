@@ -77,6 +77,8 @@ chmod 600 /srv/yudao-sit/backend/config/runtime.env
 
 ### Nginx
 
+商城交易配置接口会读取腾讯地图密钥。SIT 将其映射到可选环境变量 `TENCENT_LBS_KEY`，默认空字符串，允许不使用地图时启动；定位等地图功能需在 runtime.env 中填写有效密钥。
+
 从两个前端仓库分别复制 `deploy/sit/nginx.conf` 为两个新增站点文件：
 
 ```bash
