@@ -1,5 +1,9 @@
 pipeline {
   agent { label 'sit-builder' }
+  tools {
+    jdk 'jdk25'
+    maven 'maven3.9.11'
+  }
   options {
     skipDefaultCheckout(true)
     disableConcurrentBuilds()
