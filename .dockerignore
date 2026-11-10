@@ -1,0 +1,7 @@
+**
+!demo-server/
+!demo-server/target/
+!demo-server/target/demo-server.jar
+!deploy/
+!deploy/sit/
+!deploy/sit/healthcheck.sh

@@ -1,0 +1,23 @@
+name: yudao-sit-infra
+services:
+  tdengine:
+    # TDengine 3.3.6.13, pinned to the locally verified published image digest.
+    image: tdengine/tdengine@sha256:79d32ce8a42f64c7dbfc33946a36b3e176ea23c0cd695a1bc9e8aa889ca03b88
+    hostname: yudao-sit-tdengine
+    restart: unless-stopped
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1
+    volumes:
+      - /srv/yudao-sit/shared/tdengine-data:/var/lib/taos
+      - /srv/yudao-sit/shared/tdengine-logs:/var/log/taos
+    networks:
+      shared:
+        aliases: [yudao-sit-tdengine]
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '3'}
+networks:
+  shared:
+    external: true
+    name: yudao-sit-shared

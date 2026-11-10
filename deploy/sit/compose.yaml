@@ -1,0 +1,49 @@
+name: yudao-sit-backend
+services:
+  backend:
+    image: eclipse-temurin:25-jre
+    working_dir: /app
+    entrypoint: [java, -jar, /app/app.jar]
+    healthcheck:
+      test: [CMD, bash, /app/healthcheck.sh]
+      interval: 10s
+      timeout: 5s
+      start_period: 90s
+      retries: 6
+    restart: unless-stopped
+    init: true
+    mem_limit: 2304m
+    memswap_limit: 2304m
+    cpus: 2
+    stop_grace_period: 45s
+    ports:
+      - '127.0.0.1:48080:48080'
+    env_file:
+      - /srv/yudao-sit/backend/config/runtime.env
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: sit
+      SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/config/
+      JAVA_TOOL_OPTIONS: '-Xms256m -Xmx1280m -XX:MaxDirectMemorySize=256m -XX:ActiveProcessorCount=2'
+    volumes:
+      - type: bind
+        source: ${BACKEND_RELEASE:?Set BACKEND_RELEASE to the release directory}/app.jar
+        target: /app/app.jar
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${BACKEND_RELEASE:?Set BACKEND_RELEASE to the release directory}/healthcheck.sh
+        target: /app/healthcheck.sh
+        read_only: true
+        bind: {create_host_path: false}
+      - /srv/yudao-sit/backend/config:/config:ro
+      - /srv/yudao-sit/shared/backend-logs:/app/logs
+      - /srv/yudao-sit/shared/uploads:/app/uploads
+    networks: [shared]
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '3'}
+networks:
+  shared:
+    external: true
+    name: yudao-sit-shared

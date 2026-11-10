@@ -53,3 +53,7 @@ application-my.yaml
 /demo-ui-app/unpackage/
 .DS_Store
 **/.DS_Store
+.ci-home/
+.sit-transfer/
+.verification/
+deploy/sit/runtime.env

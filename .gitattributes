@@ -1,0 +1,3 @@
+Jenkinsfile text eol=lf
+deploy/sit/** text eol=lf
+demo-server/src/main/resources/application-sit.yaml text eol=lf

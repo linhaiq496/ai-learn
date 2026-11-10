@@ -1,0 +1,128 @@
+# Runtime values come from /srv/yudao-sit/backend/config/runtime.env.
+server:
+  port: 48080
+  shutdown: graceful
+  forward-headers-strategy: framework
+wx:
+  # SDK beans are required by SocialClientService even when social login is unused.
+  # These placeholders are not usable WeChat credentials; inject real values to enable it.
+  mp:
+    app-id: ${WX_MP_APP_ID:sit-unconfigured}
+    secret: ${WX_MP_SECRET:sit-unconfigured}
+    config-storage:
+      type: RedisTemplate
+      key-prefix: yudao-sit:wx-mp
+      http-client-type: HttpComponents
+  miniapp:
+    appid: ${WX_MINIAPP_APP_ID:sit-unconfigured}
+    secret: ${WX_MINIAPP_SECRET:sit-unconfigured}
+    config-storage:
+      type: RedisTemplate
+      key-prefix: yudao-sit:wx-miniapp
+      http-client-type: HttpComponents
+justauth:
+  enabled: true
+  type: {}
+  cache:
+    type: REDIS
+    prefix: 'yudao-sit:social_auth_state:'
+    timeout: 24h
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.quartz.autoconfigure.QuartzAutoConfiguration
+      - org.springframework.ai.vectorstore.qdrant.autoconfigure.QdrantVectorStoreAutoConfiguration
+      - org.springframework.ai.vectorstore.redis.autoconfigure.RedisVectorStoreAutoConfiguration
+      - org.springframework.ai.vectorstore.milvus.autoconfigure.MilvusVectorStoreAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeChatAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeAgentAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeImageAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeVideoAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeAudioSpeechAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeAudioTranscriptionAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeRerankAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeEmbeddingAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeMultimodalEmbeddingAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeAsyncToolCallingManagerAutoConfiguration
+  datasource:
+    druid:
+      stat-view-servlet:
+        enabled: false
+    dynamic:
+      primary: master
+      druid:
+        initial-size: 1
+        min-idle: 1
+        max-active: 8
+        max-wait: 30000
+      datasource:
+        master:
+          name: yudao_sit
+          url: ${DB_URL}
+          username: ${DB_USERNAME}
+          password: ${DB_PASSWORD}
+          driver-class-name: com.mysql.cj.jdbc.Driver
+        slave:
+          lazy: true
+          url: ${DB_URL}
+          username: ${DB_USERNAME}
+          password: ${DB_PASSWORD}
+          driver-class-name: com.mysql.cj.jdbc.Driver
+        tdengine:
+          lazy: true
+          url: ${TDENGINE_URL}
+          username: ${TDENGINE_USERNAME}
+          password: ${TDENGINE_PASSWORD}
+          driver-class-name: com.taosdata.jdbc.ws.WebSocketDriver
+          druid:
+            validation-query: SELECT SERVER_STATUS()
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE}
+      password: ${REDIS_PASSWORD:}
+  cache:
+    redis:
+      key-prefix: 'yudao-sit:'
+  boot:
+    admin:
+      client:
+        enabled: false
+      context-path: /admin
+  quartz:
+    auto-startup: false
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+knife4j:
+  enable: false
+logging:
+  file:
+    name: /app/logs/demo-server.log
+  level:
+    root: INFO
+demo:
+  demo: false
+  web:
+    admin-ui:
+      url: ${ADMIN_ORIGIN}
+  api-encrypt:
+    enable: false
+  websocket:
+    sender-type: local
+  pay:
+    order-notify-url: ${ADMIN_ORIGIN}/admin-api/pay/notify/order
+    refund-notify-url: ${ADMIN_ORIGIN}/admin-api/pay/notify/refund
+    transfer-notify-url: ${ADMIN_ORIGIN}/admin-api/pay/notify/transfer
