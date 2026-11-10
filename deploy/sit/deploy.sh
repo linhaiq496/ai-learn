@@ -63,11 +63,41 @@ healthy() {
   done
   return 1
 }
+# Keep at most three releases, including current and the previous running version.
+# Called under the publication lock, only after successful verification.
+prune_releases() {
+  local root name path kept=0
+  local -a versions=() candidates=()
+  root=$(realpath -e -- "$BASE/releases")
+  [[ ! -L "$BASE/releases" ]] || return 1
+  mapfile -t versions < <(find "$root" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | LC_ALL=C sort -k1,1nr -k2,2 | cut -d ' ' -f 2-)
+  # Validate every deletion candidate before removing anything.
+  for name in "${versions[@]}"; do
+    [[ "$name" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$ ]] || return 1
+    path="$root/$name"
+    [[ ! -L "$path" && "$(realpath -e -- "$path")" == "$root/$name" ]] || return 1
+    if [[ "$name" == "$ID" || "releases/$name" == "$OLD" ]]; then
+      kept=$((kept + 1))
+    else
+      candidates+=("$name")
+    fi
+  done
+  for name in "${candidates[@]}"; do
+    if ((kept < 3)); then
+      kept=$((kept + 1))
+    else
+      echo "Removing expired release: $name"
+      rm -rf -- "$root/$name"
+    fi
+  done
+}
+
 if compose "$RELEASE" "$IMAGE" up -d --force-recreate --no-build --pull never backend && healthy "$RELEASE" "$IMAGE"; then
   ln -s "releases/$ID" "$BASE/.current-$ID-$$"
   mv -Tf "$BASE/.current-$ID-$$" "$BASE/current"
   if [[ -n "$OLD" ]]; then printf '%s\n' "$OLD" > "$BASE/previous"; fi
   printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$ACTION" "$ID" >> "$BASE/history.log"
+  prune_releases
   if [[ -f "$RELEASE/image.tar.gz" ]]; then rm "$RELEASE/image.tar.gz"; fi
 else
   compose "$RELEASE" "$IMAGE" logs --tail 150 backend >&2 || true
