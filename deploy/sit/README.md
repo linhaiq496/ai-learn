@@ -11,7 +11,7 @@
   h5/                  # current -> releases/版本号
   admin/               # current -> releases/版本号
   backend/             # config/runtime.env、releases/版本号、current
-  infrastructure/      # TDengine Compose
+  infrastructure/      # MySQL、Redis 等基础服务配置
   shared/              # 日志、持久化数据
 ```
 
@@ -56,17 +56,13 @@ bash deploy/sit/init-database.sh
 
 检查 Redis 的实际数据库数量和使用情况（有密码则用 REDISCLI_AUTH），并向现有服务维护者确认一个未使用的逻辑库。仅 `DBSIZE=0` 不代表该库没有被其他应用预留。将确认后的索引写入 `REDIS_DATABASE`。Spring Cache 增加 `yudao-sit:` 前缀；其他业务 Redis 操作依靠专用逻辑库隔离，不承诺所有键均加前缀。不要执行 `FLUSHALL` 或对共享库执行 `FLUSHDB`。
 
-### TDengine
+### 商城部署不需要 TDengine
 
-IoT 启动时会初始化时序表，因此需要此服务。独立容器不暴露主机端口：
+后端已停用 IoT 模块，保留模块源码；SIT 不再配置 TDengine 数据源，也不需要安装 TDengine。已有 IoT 表可以保留，不必重新导入 SQL。MySQL、Redis 仍需正常运行。
 
-```bash
-cp deploy/sit/infrastructure/compose.yaml /srv/yudao-sit/infrastructure/compose.yaml
-docker compose -f /srv/yudao-sit/infrastructure/compose.yaml up -d
-docker compose -f /srv/yudao-sit/infrastructure/compose.yaml exec tdengine taos -s 'CREATE DATABASE IF NOT EXISTS yudao_sit;'
-```
+当前 runtime.env.example 对应独立 MySQL、Redis 部署：网络别名分别为 `sit-private-mysql`、`sit-private-redis`，Redis 使用 0 号库且未设置密码。如果仍采用上面的复用方案，须把地址改为 `yudao-sit-mysql`、`yudao-sit-redis`，并填写实际 Redis 库编号及密码。
 
-首次连接使用镜像默认管理员凭据，随后通过 taos 客户端修改密码；新密码写入下面的 runtime.env。`ALTER USER root PASS '新密码';` 中新密码应使用无引号的随机十六进制值；通过交互客户端执行，避免进入 shell 历史。TDengine 内存上限 768MiB，需按首次启动实际用量调整，不自动放宽。
+服务器已有 runtime.env 时，删除其中三个 `TDENGINE_*` 配置项，尤其不要留下 `REPLACE_ME`，否则部署脚本会拒绝发布。服务器如另有 backend/config/application-sit.yaml，也需移除其中的 TDengine 数据源配置。
 
 ### 后端配置
 
@@ -75,7 +71,7 @@ cp deploy/sit/runtime.env.example /srv/yudao-sit/backend/config/runtime.env
 chmod 600 /srv/yudao-sit/backend/config/runtime.env
 ```
 
-编辑该文件，填数据库密码、Redis 专用索引/密码、TDengine 密码、`ADMIN_ORIGIN=http://实际IP:18081`、`H5_ORIGIN=http://实际IP:18080`；不得保留 `REPLACE_ME`。Compose 以 `env_file` 方式读取，不是可执行 shell 文件。需要额外业务参数时在 config 目录添加 `application-sit.yaml` 覆盖配置并独立备份。
+编辑该文件，填数据库密码、Redis 索引/密码、`ADMIN_ORIGIN=http://实际IP:18081`、`H5_ORIGIN=http://实际IP:18080`；不得保留 `REPLACE_ME`。Compose 以 `env_file` 方式读取，不是可执行 shell 文件。需要额外业务参数时在 config 目录添加 `application-sit.yaml` 覆盖配置并独立备份。
 
 现有 local/dev 配置不用于服务器。SIT 默认不开 Quartz 调度、API 加密、Swagger 或 Spring Boot Admin 注册；Actuator 仅开放 health/info，Nginx 不公开转发它们。保留 Flowable 原有首次建表行为；后续涉及表结构升级应先备份，应用回退不等于数据库回退。
 

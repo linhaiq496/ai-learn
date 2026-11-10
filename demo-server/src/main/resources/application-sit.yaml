@@ -68,14 +68,6 @@ spring:
           username: ${DB_USERNAME}
           password: ${DB_PASSWORD}
           driver-class-name: com.mysql.cj.jdbc.Driver
-        tdengine:
-          lazy: true
-          url: ${TDENGINE_URL}
-          username: ${TDENGINE_USERNAME}
-          password: ${TDENGINE_PASSWORD}
-          driver-class-name: com.taosdata.jdbc.ws.WebSocketDriver
-          druid:
-            validation-query: SELECT SERVER_STATUS()
   data:
     redis:
       host: ${REDIS_HOST}

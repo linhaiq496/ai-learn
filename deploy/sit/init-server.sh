@@ -9,7 +9,7 @@ docker compose version >/dev/null
 for port in 18080 18081 48080; do
   if ss -H -lnt "sport = :$port" | grep -q .; then echo "Port $port already in use; inspect before initialization"; exit 1; fi
 done
-for dir in h5 admin backend/config backend/releases infrastructure shared/backend-logs shared/uploads shared/tdengine-data shared/tdengine-logs; do
+for dir in h5 admin backend/config backend/releases infrastructure shared/backend-logs shared/uploads; do
   install -d -m 755 -o "$DEPLOY_USER" -g "$(id -gn "$DEPLOY_USER")" "/srv/yudao-sit/$dir"
 done
 chmod 700 /srv/yudao-sit/backend/config

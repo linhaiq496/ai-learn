@@ -13,7 +13,7 @@ existing=$(printf "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA
 [[ "$existing" == 0 ]] || { echo 'yudao_sit already exists; refusing destructive/repeated initialization'; exit 1; }
 # Resolve all inputs BEFORE creating the database.
 files=("$ROOT/sql/mysql/ruoyi-vue-pro.sql")
-for module in member pay mall mp bpm crm erp iot mes wms hrm im ai; do
+for module in member pay mall mp bpm crm erp mes wms hrm im ai; do
   matches=("$ROOT/sql/mysql/$module-"*.sql)
   [[ ${#matches[@]} == 1 && -f "${matches[0]}" ]] || { echo "Ambiguous/missing SQL for $module"; exit 1; }
   files+=("${matches[0]}")

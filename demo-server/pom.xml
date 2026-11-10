@@ -115,12 +115,7 @@
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
 
-        <!-- IoT 物联网业务接口，由 demo-server 统一提供。 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-iot-biz</artifactId>
-            <version>${revision}</version>
-        </dependency>
+        <!-- 商城部署不加载 IoT 模块，无需 TDengine。 -->
 
         <!-- MES 制造执行系统相关模块 -->
         <dependency>
