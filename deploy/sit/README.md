@@ -94,7 +94,7 @@ sudo systemctl reload nginx
 
 ## 2. Jenkins 构建节点
 
-现有 Jenkins 容器只调度任务；后端使用标签为 `sit-builder` 的 Linux 执行节点，执行器数量 **1**，工作目录例如 `/home/malonghua/jenkins-agent`。在 Jenkins“系统管理 → 工具”中配置 JDK，名称必须为 `jdk25`，版本为 **JDK 25**；配置 Maven，名称必须为 `maven3.9.11`，版本为 **3.9.11**。流水线通过 `tools` 自动设置构建进程的 JAVA_HOME 和 PATH。Maven 可勾选自动安装；JDK 如无合适的自动安装器，请先安装到实际执行节点，再填写该节点可见的 JDK 根目录。节点路径不同时，在节点“工具位置”中覆盖。构建发生在容器内时，不能填写仅宿主机可见的安装路径。启动 Jenkins/Agent 的 Java 可以继续使用其支持的 Java 21，与项目构建 JDK 分开配置。还需 Git、Bash、tar、gzip、sha256sum、flock 和 SSH。无需给后端执行节点安装 Docker、挂载 docker.sock 或赋予 Docker 权限，也无需重建现有 Jenkins 控制器容器。
+现有 Jenkins 容器只调度任务；后端使用标签为 `sit-builder` 的 Linux 执行节点，执行器数量 **1**，工作目录例如 `/home/malonghua/jenkins-agent`。在 Jenkins“系统管理 → 工具”中配置 JDK，名称必须为 `jdk25`，版本为 **JDK 25**；配置 Maven，名称必须为 `mvn`（沿用现有工具名称），版本建议为 **3.9.11**。流水线通过 `tools` 自动设置构建进程的 JAVA_HOME 和 PATH。Maven 可勾选自动安装；JDK 如无合适的自动安装器，请先安装到实际执行节点，再填写该节点可见的 JDK 根目录。节点路径不同时，在节点“工具位置”中覆盖。构建发生在容器内时，不能填写仅宿主机可见的安装路径。启动 Jenkins/Agent 的 Java 可以继续使用其支持的 Java 21，与项目构建 JDK 分开配置。还需 Git、Bash、tar、gzip、sha256sum、flock 和 SSH。无需给后端执行节点安装 Docker、挂载 docker.sock 或赋予 Docker 权限，也无需重建现有 Jenkins 控制器容器。
 
 安装/确认后端任务插件：Pipeline、Git、GitLab、Credentials Binding、SSH Build Agents、Lockable Resources、Timestamper。后端已移除 Docker Pipeline 调用；如果两个前端任务仍使用 Docker 构建，其节点和 Docker Pipeline 插件需求保持不变。共用节点若已具备 Docker 权限，改用 Jar 发布不会自动撤销现有权限。
 
