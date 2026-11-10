@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+trap 'rc=$?; printf "Deployment failed at line %s (exit %s)\n" "$LINENO" "$rc" >&2; exit "$rc"' ERR
 umask 077
 ACTION=${1:?Usage: deploy.sh deploy|rollback BASE ID}
 BASE=${2:?}; ID=${3:?}
@@ -7,14 +8,16 @@ BASE=${2:?}; ID=${3:?}
 [[ "$ID" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$ ]]
 [[ "$ACTION" == deploy || "$ACTION" == rollback ]]
 [[ ! -e "$BASE/current" || -L "$BASE/current" ]] || { echo 'current must be a symlink'; exit 1; }
-[[ -d "$BASE/releases" && ! -L "$BASE/releases" ]] || exit 1
+[[ -d "$BASE/releases" && ! -L "$BASE/releases" ]] || { echo 'releases must be an existing directory, not a symlink'; exit 1; }
 exec 8>"$BASE/.deploy.lock"
 flock -w 600 8
 CONFIG="$BASE/config/runtime.env"
+echo 'Checking server runtime configuration'
 [[ -s "$CONFIG" ]] || { echo 'Initialize config/runtime.env first'; exit 1; }
+[[ -r "$CONFIG" ]] || { echo 'Deployment user cannot read config/runtime.env'; exit 1; }
 ! grep -q REPLACE_ME "$CONFIG" || { echo 'Complete runtime.env first'; exit 1; }
 RELEASE="$BASE/releases/$ID"
-[[ -f "$RELEASE/compose.yaml" ]]
+[[ -f "$RELEASE/compose.yaml" ]] || { echo 'Release compose.yaml is missing'; exit 1; }
 # BACKEND_IMAGE also supports rollback to releases from the former image pipeline.
 compose() { BACKEND_RELEASE="$1" BACKEND_IMAGE="$2" docker compose --project-name yudao-sit-backend --file "$1/compose.yaml" "$3" "${@:4}"; }
 release_image() {
@@ -30,7 +33,7 @@ release_image() {
   printf '%s\n' "$image"
 }
 OLD=$(readlink "$BASE/current" || true)
-[[ -z "$OLD" || "$OLD" =~ ^releases/[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$ ]]
+[[ -z "$OLD" || "$OLD" =~ ^releases/[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$ ]] || { echo 'current must point to releases/<version> using a relative path'; exit 1; }
 if [[ "$ACTION" == deploy && -f "$RELEASE/image-id" ]]; then
   (cd "$RELEASE" && sha256sum -c image.tar.gz.sha256)
   docker load -i "$RELEASE/image.tar.gz"
