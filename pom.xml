@@ -15,25 +15,25 @@
         <!-- 启用已导入 SQL 的业务模块，纳入统一构建。 -->
         <module>demo-module-system</module>
         <module>demo-module-infra</module>
-        <module>demo-module-member</module>
-        <module>demo-module-bpm</module>
-<!--        <module>demo-module-report</module>-->
-        <module>demo-module-mp</module>
-        <module>demo-module-pay</module>
-        <module>demo-module-mall</module>
-        <module>demo-module-crm</module>
-        <module>demo-module-erp</module>
+        <!--        <module>demo-module-member</module>-->
+        <!--        <module>demo-module-bpm</module>-->
+        <!--        <module>demo-module-report</module>-->
+        <!--        <module>demo-module-mp</module>-->
+        <!--        <module>demo-module-pay</module>-->
+        <!--        <module>demo-module-mall</module>-->
+        <!--        <module>demo-module-crm</module>-->
+        <!--        <module>demo-module-erp</module>-->
         <!-- 商城部署不构建 IoT 模块；模块源码保留。 -->
-        <module>demo-module-mes</module>
-        <module>demo-module-wms</module>
-        <module>demo-module-hrm</module>
-<!--        <module>demo-module-fms</module>-->
-<!--        <module>demo-module-pms</module>-->
-<!--        <module>demo-module-oa</module>-->
-        <module>demo-module-im</module>
-<!-- 请参考 https://doc.iocoder.cn/ai/build/ 文档，完成 AI 模块的启动！！！ -->
+        <!--        <module>demo-module-mes</module>-->
+        <!--        <module>demo-module-wms</module>-->
+        <!--        <module>demo-module-hrm</module>-->
+        <!--        <module>demo-module-fms</module>-->
+        <!--        <module>demo-module-pms</module>-->
+        <!--        <module>demo-module-oa</module>-->
+        <!--        <module>demo-module-im</module>-->
+        <!-- 请参考 https://doc.iocoder.cn/ai/build/ 文档，完成 AI 模块的启动！！！ -->
         <module>demo-module-ai</module>
-<!--        <module>demo-module-ai1-springai</module>-->
+        <!--        <module>demo-module-ai1-springai</module>-->
     </modules>
 
     <name>${project.artifactId}</name>
