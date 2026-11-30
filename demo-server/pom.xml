@@ -34,73 +34,73 @@
 
         <!-- 加载已导入 SQL 的业务模块，由 demo-server 统一提供接口。 -->
         <!-- 会员中心 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-member</artifactId>
-            <version>${revision}</version>
-        </dependency>
-
-        <!-- 数据报表。默认注释，保证编译速度 -->
 <!--        <dependency>-->
 <!--            <groupId>cn.demo.gg</groupId>-->
-<!--            <artifactId>demo-module-report</artifactId>-->
+<!--            <artifactId>demo-module-member</artifactId>-->
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
+
+        <!-- 数据报表。默认注释，保证编译速度 -->
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-report</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
         <!-- 工作流 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-bpm</artifactId>
-            <version>${revision}</version>
-        </dependency>
+<!--        <dependency>-->
+<!--            <groupId>cn.demo.gg</groupId>-->
+<!--            <artifactId>demo-module-bpm</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
         <!-- 支付服务 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-pay</artifactId>
-            <version>${revision}</version>
-        </dependency>
+<!--        <dependency>-->
+<!--            <groupId>cn.demo.gg</groupId>-->
+<!--            <artifactId>demo-module-pay</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
 
         <!-- 微信公众号模块 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-mp</artifactId>
-            <version>${revision}</version>
-        </dependency>
+<!--        <dependency>-->
+<!--            <groupId>cn.demo.gg</groupId>-->
+<!--            <artifactId>demo-module-mp</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
 
         <!-- 商城相关模块-->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-product</artifactId>
-            <version>${revision}</version>
-        </dependency>
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-promotion</artifactId>
-            <version>${revision}</version>
-        </dependency>
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-trade</artifactId>
-            <version>${revision}</version>
-        </dependency>
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-statistics</artifactId>
-            <version>${revision}</version>
-        </dependency>
+<!--        <dependency>-->
+<!--            <groupId>cn.demo.gg</groupId>-->
+<!--            <artifactId>demo-module-product</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
+<!--        <dependency>-->
+<!--            <groupId>cn.demo.gg</groupId>-->
+<!--            <artifactId>demo-module-promotion</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
+<!--        <dependency>-->
+<!--            <groupId>cn.demo.gg</groupId>-->
+<!--            <artifactId>demo-module-trade</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
+<!--        <dependency>-->
+<!--            <groupId>cn.demo.gg</groupId>-->
+<!--            <artifactId>demo-module-statistics</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
 
         <!-- CRM 相关模块 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-crm</artifactId>
-            <version>${revision}</version>
-        </dependency>
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-crm</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- ERP 相关模块 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-erp</artifactId>
-            <version>${revision}</version>
-        </dependency>
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-erp</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- AI 大模型相关模块 -->
         <dependency>
@@ -109,62 +109,62 @@
             <version>${revision}</version>
         </dependency>
         <!-- AI1 Agent 相关模块（Spring AI）。默认注释，保证编译速度 -->
-<!--        <dependency>-->
-<!--            <groupId>cn.demo.gg</groupId>-->
-<!--            <artifactId>demo-module-ai1-springai</artifactId>-->
-<!--            <version>${revision}</version>-->
-<!--        </dependency>-->
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-ai1-springai</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- 商城部署不加载 IoT 模块，无需 TDengine。 -->
 
         <!-- MES 制造执行系统相关模块 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-mes</artifactId>
-            <version>${revision}</version>
-        </dependency>
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-mes</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- WMS 仓库管理模块 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-wms</artifactId>
-            <version>${revision}</version>
-        </dependency>
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-wms</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- HRM 人力资源管理模块 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-hrm</artifactId>
-            <version>${revision}</version>
-        </dependency>
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-hrm</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- FMS 财务管理模块。默认注释，保证编译速度 -->
-<!--        <dependency>-->
-<!--            <groupId>cn.demo.gg</groupId>-->
-<!--            <artifactId>demo-module-fms</artifactId>-->
-<!--            <version>${revision}</version>-->
-<!--        </dependency>-->
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-fms</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- PMS 项目管理模块。默认注释，保证编译速度 -->
-<!--        <dependency>-->
-<!--            <groupId>cn.demo.gg</groupId>-->
-<!--            <artifactId>demo-module-pms</artifactId>-->
-<!--            <version>${revision}</version>-->
-<!--        </dependency>-->
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-pms</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- OA 办公自动化模块。默认注释，保证编译速度 -->
-<!--        <dependency>-->
-<!--            <groupId>cn.demo.gg</groupId>-->
-<!--            <artifactId>demo-module-oa</artifactId>-->
-<!--            <version>${revision}</version>-->
-<!--        </dependency>-->
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-oa</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- IM 相关模块 -->
-        <dependency>
-            <groupId>cn.demo.gg</groupId>
-            <artifactId>demo-module-im</artifactId>
-            <version>${revision}</version>
-        </dependency>
+        <!--        <dependency>-->
+        <!--            <groupId>cn.demo.gg</groupId>-->
+        <!--            <artifactId>demo-module-im</artifactId>-->
+        <!--            <version>${revision}</version>-->
+        <!--        </dependency>-->
 
         <!-- spring boot 配置所需依赖 -->
         <dependency>
